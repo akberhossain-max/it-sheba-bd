@@ -52,7 +52,7 @@ function vHome(){let me=DB.me(),o=DB.orders().filter(x=>x.mobile===me.mobile);
  view.innerHTML=`<div class="grid">
  <div class="card">💰 ব্যালেন্স<h2>${fmt(me.balance)}</h2><button class="btn" onclick="tab='recharge';render()">রিচার্জ করুন</button></div>
  <div class="card">📦 মোট অর্ডার<h2>${o.length}</h2></div>
- <div class="card">✅ ডেলিভারি<h2>${o.filter(x=>x.status==='delivered').length}</h2></div>
+ <div class="card">✅ ডেলিভারি<h2>${o.filter(x=>['delivered','complete','completed'].includes(x.status)).length}</h2></div>
  <div class="card">⏳ চলমান<h2>${o.filter(x=>x.status==='pending'||x.status==='processing').length}</h2></div></div>
  <div class="card"><b>কীভাবে কাজ করে:</b> ব্যালেন্স রিচার্জ → সার্ভিসে অর্ডার → আমরা ম্যানুয়ালি কাজ করে ডেলিভারি দেব → "আমার অর্ডার" থেকে ডাউনলোড।</div>`}
 function vServices(){let cats=[...new Set(DB.services().filter(s=>s.active).map(s=>s.category))];
@@ -87,8 +87,8 @@ async function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
  tab="orders";render();showBanner("✅ অর্ডার কনফার্ম হয়েছে! অর্ডার নম্বর: <b>"+res.order.id+"</b> | কাটা হয়েছে: "+fmt(res.order.rate)+" | নতুন ব্যালেন্স: "+fmt(res.balance)+" | অবস্থা: অপেক্ষমাণ — অ্যাডমিন কাজ শুরু করলে এখানে 'কাজ চলছে' দেখাবে।")}
 function orderTable(list){return `<div class="card"><table><tr><th>অর্ডার</th><th>সার্ভিস</th><th>রেট</th><th>সময়</th><th>অবস্থা</th><th>ডেলিভারি</th></tr>`+
  list.map(o=>`<tr><td>${o.id}</td><td>${esc(o.service)}</td><td>${fmt(o.rate)}</td><td>${o.time}</td>
- <td><span class="badge ${o.status==='delivered'?'done':o.status==='rejected'?'rej':''}">${{pending:"অপেক্ষমাণ",processing:"কাজ চলছে",delivered:"ডেলিভারি হয়েছে",rejected:"বাতিল (রিফান্ড)"}[o.status]}</span></td>
- <td>${o.status==='delivered'&&o.delivery?`<a href="${esc(o.delivery)}" target="_blank">⬇ ডাউনলোড</a>`:"—"}</td></tr>`).join("")+"</table></div>"}
+ <td><span class="badge ${['delivered','complete','completed'].includes(o.status)?'done':o.status==='rejected'?'rej':''}">${{pending:"অপেক্ষমাণ",processing:"কাজ চলছে",delivered:"✅ Complete — ডেলিভারি হয়েছে",complete:"✅ Complete — ডেলিভারি হয়েছে",completed:"✅ Complete — ডেলিভারি হয়েছে",rejected:"বাতিল (রিফান্ড)"}[o.status]}</span></td>
+ <td>${['delivered','complete','completed'].includes(o.status)&&o.delivery?`<a href="${esc(o.delivery)}" target="_blank">⬇ ডাউনলোড</a>`:"—"}</td></tr>`).join("")+"</table></div>"}
 function showBanner(html){let b=document.getElementById("banner");b.innerHTML=html;b.style.display="block";b.scrollIntoView({behavior:"smooth"})}
 function vOrders(){view.innerHTML="<h3>আমার অর্ডার</h3><button class='btn' onclick='refreshLive()'>🔄 অবস্থা রিফ্রেশ করুন</button>"+orderTable(DB.orders().filter(o=>o.mobile===DB.me().mobile))}
 function vHistory(){let me=DB.me();view.innerHTML="<h3>কাজের ইতিহাস</h3>"+orderTable(DB.orders().filter(o=>o.mobile===me.mobile))+
@@ -108,9 +108,17 @@ function vProfile(){let me=DB.me();view.innerHTML=`<div class="card"><h3>প্�
 <p>নাম: <b>${esc(me.name)}</b><br>মোবাইল: ${esc(me.mobile)}<br>ব্যালেন্স: ${fmt(me.balance)}<br>অ্যাকাউন্ট খোলা: ${me.created||""}</p>
 <input id="newname" value="${esc(me.name)}"><button class="btn" onclick="DB.updateMe(u=>u.name=newname.value);render()">নাম আপডেট</button></div>`}
 window.addEventListener("itsheba-services-loaded",()=>{if(DB.me())render()});
-let refreshing=false;
+let refreshing=false,lastStatus={};
 async function refreshLive(){let me=DB.me();if(refreshing||!me||!me.pass)return;refreshing=true;
+ let before={};DB.orders().filter(o=>o.mobile===me.mobile).forEach(o=>before[o.id]=o.status);
  let f=await sbRpc("login_user",{p_mobile:me.mobile,p_pass:me.pass});refreshing=false;
- if(f&&f.ok){syncAccount(f,me.pass);render()}}
+ if(f&&f.ok){syncAccount(f,me.pass);render();
+  (f.orders||[]).forEach(o=>{if(before[o.id]&&before[o.id]!==o.status){
+   if(["delivered","complete","completed"].includes(o.status))showBanner("🎉 <b>ডেলিভারি Complete!</b> অর্ডার <b>"+o.id+"</b> ("+esc(o.service)+") ডেলিভারি হয়েছে। 'আমার অর্ডার' থেকে ডাউনলোড করুন।");
+   else if(o.status==="processing")showBanner("✅ অর্ডার <b>"+o.id+"</b> কনফার্ম হয়েছে — কাজ চলছে।");
+   else if(o.status==="rejected")showBanner("⚠️ অর্ডার <b>"+o.id+"</b> বাতিল হয়েছে — টাকা ব্যালেন্সে ফেরত দেওয়া হয়েছে।");}})}}
 if(DB.me()){render();refreshLive()}
+setInterval(()=>{if(DB.me()&&!document.hidden)refreshLive()},15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshLive()});
+window.addEventListener("focus",refreshLive);
 </script></body></html>

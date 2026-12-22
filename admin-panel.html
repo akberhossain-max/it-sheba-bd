@@ -41,15 +41,17 @@ function render(){if(!sessionStorage.admin)return;login.style.display="none";app
 function vOrders(){view.innerHTML="<h3>সব অর্ডার</h3>"+(DB.orders().map((o,i)=>`<div class="card">
 <b>${o.id}</b> | ${esc(o.service)} | ${fmt(o.rate)} | ${esc(o.mobile)} | ${o.time} | <b>${o.status}</b>
 <p>${esc(o.details)}</p>
-<input id="del_${i}" placeholder="ডেলিভারি ফাইল/লিংক URL" value="${esc(o.delivery)}" style="width:60%">
+<input id="del_${i}" placeholder="ডেলিভারি ফাইল/লিংক URL (ঐচ্ছিক)" value="${esc(o.delivery)}" style="width:60%">
 <button class="btn" onclick="setOrder(${i},'processing')">✅ কনফার্ম — কাজ চলছে</button>
-<button class="btn" onclick="setOrder(${i},'delivered')">ডেলিভারি দিন</button>
+<button class="btn" onclick="setOrder(${i},'delivered')">🎉 ডেলিভারি কনফার্ম (Complete)</button>
 <button class="btn red" onclick="setOrder(${i},'rejected')">বাতিল + রিফান্ড</button></div>`).join("")||"<p>অর্ডার নেই</p>")}
 async function setOrder(i,st){let o=DB.orders(),x=o[i];
  if(sessionStorage.adminPass){let del=document.getElementById("del_"+i).value;
-  if(st==="delivered"&&!del.trim())return showBanner("⚠️ ডেলিভারি লিংক/ফাইল URL আগে বসান, তারপর 'ডেলিভারি দিন' চাপুন।");
+  // Delivery link optional: confirm must never silently stay pending for missing link
   let r=await adminRpc("admin_set_order",{p_id:x.id,p_status:st,p_delivery:del});
-  if(r)showBanner("✅ অর্ডার <b>"+x.id+"</b> আপডেট হয়েছে — নতুন অবস্থা: <b>"+({processing:"কাজ চলছে (কনফার্ম)",delivered:"ডেলিভারি হয়েছে",rejected:"বাতিল + রিফান্ড"}[st])+"</b>। User তার 'আমার অর্ডার' পেজে এই অবস্থা দেখতে পাবেন।");
+  if(r){let now=DB.orders().find(o=>o.id===x.id);
+   if(now&&now.status===st)showBanner("✅ অর্ডার <b>"+x.id+"</b> আপডেট হয়েছে — নতুন অবস্থা: <b>"+({processing:"কাজ চলছে (কনফার্ম)",delivered:"🎉 Complete — ডেলিভারি হয়েছে",rejected:"বাতিল + রিফান্ড"}[st])+"</b>। User-এর ড্যাশবোর্ডে ১৫ সেকেন্ডের মধ্যে auto-refresh হয়ে এই অবস্থা ও message দেখাবে।");
+   else showBanner("⚠️ সার্ভারে অবস্থা বদলায়নি (এখনো: "+(now?now.status:"?")+") — আবার চেষ্টা করুন।");}
   return}
  if(st==="rejected"&&x.status!=="rejected"){let us=DB.users(),u=us.find(u=>u.mobile===x.mobile);if(u){u.balance+=x.rate;DB.saveUsers(us)}}
  x.status=st;x.delivery=document.getElementById("del_"+i).value;DB.saveOrders(o);render()}
