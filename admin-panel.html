@@ -12,7 +12,8 @@ input,select{padding:8px;border:1px solid #ccc;border-radius:8px}.btn{background
 <button class="btn" onclick="adminLogin()">লগইন</button><p id="amsg"></p></div>
 <div id="app" style="display:none"><nav id="tabs"></nav><div id="banner" style="display:none;max-width:1100px;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#d3f9d8;border:2px solid #0b6e4f;font-size:17px"></div><main id="view"></main></div>
 <script>
-let tab="orders";
+let tab="orders";const uploadedDelivery={};
+async function pickFile(i){let f=document.getElementById("file_"+i).files[0];if(!f)return;let m=document.getElementById("fmsg_"+i);m.textContent="⏳ আপলোড হচ্ছে: "+f.name+" …";let o=DB.orders()[i];let r=await uploadDeliveryFile(f,o?o.id:"order");if(r.ok){uploadedDelivery[i]=r.delivery;m.innerHTML="✅ আপলোড হয়েছে: <b>"+esc(f.name)+"</b> — এখন 🎉 ডেলিভারি কনফার্ম চাপুন।"}else{m.textContent="❌ "+r.msg;delete uploadedDelivery[i]}}
 async function adminLogin(){let v=document.getElementById("pw").value;
  let res=await sbRpc("admin_list",{p_admin_pass:v});
  if(res&&res.ok){sessionStorage.admin=1;sessionStorage.adminPass=v;applyAdmin(res);return render()}
@@ -41,20 +42,25 @@ function render(){if(!sessionStorage.admin)return;login.style.display="none";app
 function vOrders(){view.innerHTML="<h3>সব অর্ডার</h3>"+(DB.orders().map((o,i)=>`<div class="card">
 <b>${o.id}</b> | ${esc(o.service)} | ${fmt(o.rate)} | ${esc(o.mobile)} | ${o.time} | <b>${o.status}</b>
 <p>${esc(o.details)}</p>
-<input id="del_${i}" placeholder="ডেলিভারি ফাইল/লিংক URL (ঐচ্ছিক)" value="${esc(o.delivery)}" style="width:60%">
+<div style="background:#eef7f1;border:1px dashed #0b6e4f;border-radius:10px;padding:10px;margin:8px 0">
+<b>📎 ডেলিভারি ফাইল আপলোড করুন</b> (PDF / Word / JPG / PNG, সর্বোচ্চ ১০MB)<br>
+<input type="file" id="file_${i}" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,image/*" onchange="pickFile(${i})">
+<span id="fmsg_${i}">${o.delivery?"✅ ফাইল/লিংক দেওয়া আছে":""}</span><br>
+<small>ফাইল বেছে নিলেই আপলোড হবে, তারপর নিচের 🎉 ডেলিভারি কনফার্ম চাপুন — user ডাউনলোড পাবেন।</small></div>
+<input id="del_${i}" placeholder="অথবা ডেলিভারি লিংক URL (ঐচ্ছিক)" value="${esc(o.delivery&&o.delivery.length<500?o.delivery:'')}" style="width:60%">
 <button class="btn" onclick="setOrder(${i},'processing')">✅ কনফার্ম — কাজ চলছে</button>
 <button class="btn" onclick="setOrder(${i},'delivered')">🎉 ডেলিভারি কনফার্ম (Complete)</button>
 <button class="btn red" onclick="setOrder(${i},'rejected')">বাতিল + রিফান্ড</button></div>`).join("")||"<p>অর্ডার নেই</p>")}
 async function setOrder(i,st){let o=DB.orders(),x=o[i];
- if(sessionStorage.adminPass){let del=document.getElementById("del_"+i).value;
+ if(sessionStorage.adminPass){let del=uploadedDelivery[i]||document.getElementById("del_"+i).value||x.delivery||"";
   // Delivery link optional: confirm must never silently stay pending for missing link
   let r=await adminRpc("admin_set_order",{p_id:x.id,p_status:st,p_delivery:del});
   if(r){let now=DB.orders().find(o=>o.id===x.id);
-   if(now&&now.status===st)showBanner("✅ অর্ডার <b>"+x.id+"</b> আপডেট হয়েছে — নতুন অবস্থা: <b>"+({processing:"কাজ চলছে (কনফার্ম)",delivered:"🎉 Complete — ডেলিভারি হয়েছে",rejected:"বাতিল + রিফান্ড"}[st])+"</b>। User-এর ড্যাশবোর্ডে ১৫ সেকেন্ডের মধ্যে auto-refresh হয়ে এই অবস্থা ও message দেখাবে।");
+   if(now&&now.status===st)showBanner("✅ অর্ডার <b>"+x.id+"</b> আপডেট হয়েছে — নতুন অবস্থা: <b>"+({processing:"কাজ চলছে (কনফার্ম)",delivered:"🎉 Complete — ডেলিভারি হয়েছে",rejected:"বাতিল + রিফান্ড"}[st])+"</b>। User-এর ড্যাশবোর্ডে ১৫ সেকেন্ডের মধ্যে auto-refresh হয়ে এই অবস্থা ও message দেখাবে"+(st==="delivered"&&del?" — ফাইল ডাউনলোড বাটনসহ।":"।"));
    else showBanner("⚠️ সার্ভারে অবস্থা বদলায়নি (এখনো: "+(now?now.status:"?")+") — আবার চেষ্টা করুন।");}
   return}
  if(st==="rejected"&&x.status!=="rejected"){let us=DB.users(),u=us.find(u=>u.mobile===x.mobile);if(u){u.balance+=x.rate;DB.saveUsers(us)}}
- x.status=st;x.delivery=document.getElementById("del_"+i).value;DB.saveOrders(o);render()}
+ x.status=st;x.delivery=uploadedDelivery[i]||document.getElementById("del_"+i).value;DB.saveOrders(o);render()}
 function vRates(){view.innerHTML=`<h3>প্রতিটা কাজের রেট আপডেট করুন</h3>
 <div class="card"><b>নতুন সার্ভিস যোগ:</b><br><input id="nc" placeholder="ক্যাটাগরি"> <input id="nn" placeholder="সার্ভিসের নাম">
 <input id="np" type="number" placeholder="রেট"> <button class="btn" onclick="addSvc()">যোগ করুন</button></div>

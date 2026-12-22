@@ -88,7 +88,7 @@ async function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
 function orderTable(list){return `<div class="card"><table><tr><th>অর্ডার</th><th>সার্ভিস</th><th>রেট</th><th>সময়</th><th>অবস্থা</th><th>ডেলিভারি</th></tr>`+
  list.map(o=>`<tr><td>${o.id}</td><td>${esc(o.service)}</td><td>${fmt(o.rate)}</td><td>${o.time}</td>
  <td><span class="badge ${['delivered','complete','completed'].includes(o.status)?'done':o.status==='rejected'?'rej':''}">${{pending:"অপেক্ষমাণ",processing:"কাজ চলছে",delivered:"✅ Complete — ডেলিভারি হয়েছে",complete:"✅ Complete — ডেলিভারি হয়েছে",completed:"✅ Complete — ডেলিভারি হয়েছে",rejected:"বাতিল (রিফান্ড)"}[o.status]}</span></td>
- <td>${['delivered','complete','completed'].includes(o.status)&&o.delivery?`<a href="${esc(o.delivery)}" target="_blank">⬇ ডাউনলোড</a>`:"—"}</td></tr>`).join("")+"</table></div>"}
+ <td>${['delivered','complete','completed'].includes(o.status)&&o.delivery?`<button class="btn" onclick="downloadDelivery(DB.orders().find(x=>x.id==='${o.id}').delivery)">⬇ ডাউনলোড করুন</button><br><small>${esc(unpackDelivery(o.delivery).name)}</small>`:"—"}</td></tr>`).join("")+"</table></div>"}
 function showBanner(html){let b=document.getElementById("banner");b.innerHTML=html;b.style.display="block";b.scrollIntoView({behavior:"smooth"})}
 function vOrders(){view.innerHTML="<h3>আমার অর্ডার</h3><button class='btn' onclick='refreshLive()'>🔄 অবস্থা রিফ্রেশ করুন</button>"+orderTable(DB.orders().filter(o=>o.mobile===DB.me().mobile))}
 function vHistory(){let me=DB.me();view.innerHTML="<h3>কাজের ইতিহাস</h3>"+orderTable(DB.orders().filter(o=>o.mobile===me.mobile))+

@@ -84,3 +84,49 @@ function syncAccount(res,pass){
   if(Array.isArray(res.recharges))DB.saveRecharges(res.recharges.map(r=>({...r,mobile:res.user.mobile,time:r.time?new Date(r.time).toLocaleString("bn-BD"):now()})));
 }
 window.syncAccount=syncAccount;
+
+// --- Delivery file upload/download (admin -> user) ---
+// Preferred: Supabase Storage public bucket "deliveries" (run supabase-storage-deliveries.sql once).
+// Fallback until bucket exists: small file (<=4MB) stored as data-URL in orders.delivery
+// packed as "file:<filename>|data:..." so it works live immediately.
+const DELIVERY_MAX_MB=10, DELIVERY_FALLBACK_MAX_MB=4;
+function packDelivery(name,value){return "file:"+encodeURIComponent(name)+"|"+value}
+function unpackDelivery(d){d=String(d||"");
+  if(d.startsWith("file:")){let i=d.indexOf("|");if(i>5)return{name:decodeURIComponent(d.slice(5,i)),value:d.slice(i+1)}}
+  return{name:"delivery-file",value:d}}
+window.unpackDelivery=unpackDelivery;
+async function uploadDeliveryFile(file,orderId){
+  const cfg=window.IT_SHEBA_CONFIG||{};
+  if(!file)return{ok:false,msg:"ফাইল বেছে নিন"};
+  if(file.size>DELIVERY_MAX_MB*1024*1024)return{ok:false,msg:"ফাইল "+DELIVERY_MAX_MB+"MB-এর বেশি — ছোট করে পাঠান"};
+  const safe=file.name.replace(/[^\w.\-]+/g,"_");
+  const path=encodeURIComponent(orderId||"order")+"/"+Date.now()+"-"+safe;
+  try{
+    const r=await fetch(cfg.supabaseUrl+"/storage/v1/object/deliveries/"+path,
+      {method:"POST",headers:{apikey:cfg.supabaseAnonKey,Authorization:"Bearer "+cfg.supabaseAnonKey,
+       "Content-Type":file.type||"application/octet-stream","x-upsert":"true"},body:file});
+    if(r.ok)return{ok:true,via:"storage",delivery:packDelivery(file.name,
+      cfg.supabaseUrl+"/storage/v1/object/public/deliveries/"+path)};
+    console.warn("Storage upload failed",r.status,await r.text().catch(()=>""));
+  }catch(e){console.warn("Storage upload error",e)}
+  // Fallback: base64 in DB (works before bucket SQL is run)
+  if(file.size>DELIVERY_FALLBACK_MAX_MB*1024*1024)
+    return{ok:false,msg:"Storage bucket এখনো তৈরি হয়নি, আর ফাইল "+DELIVERY_FALLBACK_MAX_MB+"MB-এর বেশি — SQL চালানোর পর বড় ফাইল যাবে। এখন ছোট ফাইল পাঠান।"};
+  const dataUrl=await new Promise((res,rej)=>{let fr=new FileReader();
+    fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
+  return{ok:true,via:"db",delivery:packDelivery(file.name,dataUrl)};
+}
+window.uploadDeliveryFile=uploadDeliveryFile;
+// User download: handles packed data-URL and plain/public URL
+function downloadDelivery(d){
+  const u=unpackDelivery(d);if(!u.value)return;
+  if(u.value.startsWith("data:")){
+    const a=document.createElement("a");a.href=u.value;a.download=u.name;
+    document.body.appendChild(a);a.click();a.remove();
+  }else{
+    const a=document.createElement("a");a.href=u.value;a.target="_blank";a.rel="noopener";
+    if(u.name!=="delivery-file")a.download=u.name;
+    document.body.appendChild(a);a.click();a.remove();
+  }
+}
+window.downloadDelivery=downloadDelivery;
