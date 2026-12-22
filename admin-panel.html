@@ -1,0 +1,58 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT Sheba BD — অ্যাডমিন প্যানেল</title><script src="config.js"></script><script src="app.js"></script>
+<style>body{font-family:'Noto Sans Bengali',system-ui,sans-serif;margin:0;background:#f4f7f5}
+header{background:#123;color:#fff;padding:14px 18px}nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:#fff}
+nav button{padding:8px 14px;border:1px solid #123;background:#fff;border-radius:20px;cursor:pointer}nav button.on{background:#123;color:#fff}
+main{max-width:1100px;margin:auto;padding:16px}.card{background:#fff;border-radius:12px;padding:16px;margin:10px 0;box-shadow:0 1px 4px #0001}
+input,select{padding:8px;border:1px solid #ccc;border-radius:8px}.btn{background:#0b6e4f;color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer}
+.btn.red{background:#c0392b}table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #eee;text-align:left}</style></head><body>
+<header><b>IT Sheba BD — অ্যাডমিন প্যানেল</b></header>
+<div id="login" class="card" style="max-width:380px;margin:40px auto"><h3>অ্যাডমিন লগইন</h3>
+<input id="pw" type="password" placeholder="পাসওয়ার্ড" style="width:100%"><br><br>
+<button class="btn" onclick="if(pw.value===window.IT_SHEBA_CONFIG.adminPassword){sessionStorage.admin=1;render()}else alert('ভুল পাসওয়ার্ড')">লগইন</button></div>
+<div id="app" style="display:none"><nav id="tabs"></nav><main id="view"></main></div>
+<script>
+let tab="orders";
+const TABS=[["orders","অর্ডারসমূহ"],["rates","💰 রেট আপডেট / সার্ভিস"],["recharge","রিচার্জ অনুমোদন"],["users","ইউজার ও ব্যালেন্স"]];
+function render(){if(!sessionStorage.admin)return;login.style.display="none";app.style.display="block";
+ tabs.innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join("");
+ ({orders:vOrders,rates:vRates,recharge:vRecharge,users:vUsers}[tab])();}
+function vOrders(){view.innerHTML="<h3>সব অর্ডার</h3>"+(DB.orders().map((o,i)=>`<div class="card">
+<b>${o.id}</b> | ${esc(o.service)} | ${fmt(o.rate)} | ${esc(o.mobile)} | ${o.time} | <b>${o.status}</b>
+<p>${esc(o.details)}</p>
+<input id="del_${i}" placeholder="ডেলিভারি ফাইল/লিংক URL" value="${esc(o.delivery)}" style="width:60%">
+<button class="btn" onclick="setOrder(${i},'processing')">কাজ চলছে</button>
+<button class="btn" onclick="setOrder(${i},'delivered')">ডেলিভারি দিন</button>
+<button class="btn red" onclick="setOrder(${i},'rejected')">বাতিল + রিফান্ড</button></div>`).join("")||"<p>অর্ডার নেই</p>")}
+function setOrder(i,st){let o=DB.orders(),x=o[i];
+ if(st==="rejected"&&x.status!=="rejected"){let us=DB.users(),u=us.find(u=>u.mobile===x.mobile);if(u){u.balance+=x.rate;DB.saveUsers(us)}}
+ x.status=st;x.delivery=document.getElementById("del_"+i).value;DB.saveOrders(o);render()}
+function vRates(){view.innerHTML=`<h3>প্রতিটা কাজের রেট আপডেট করুন</h3>
+<div class="card"><b>নতুন সার্ভিস যোগ:</b><br><input id="nc" placeholder="ক্যাটাগরি"> <input id="nn" placeholder="সার্ভিসের নাম">
+<input id="np" type="number" placeholder="রেট"> <button class="btn" onclick="addSvc()">যোগ করুন</button></div>
+<div class="card"><table><tr><th>ক্যাটাগরি</th><th>সার্ভিস</th><th>রেট (টাকা)</th><th>চালু</th><th></th></tr>`+
+DB.services().map((s,i)=>`<tr><td><input value="${esc(s.category)}" id="c_${i}"></td>
+<td><input value="${esc(s.name)}" id="n_${i}" style="width:260px"></td>
+<td><input type="number" value="${s.price}" id="p_${i}" style="width:90px"></td>
+<td><input type="checkbox" id="a_${i}" ${s.active?"checked":""}></td>
+<td><button class="btn" onclick="saveSvc(${i})">সেভ</button>
+<button class="btn red" onclick="delSvc(${i})">মুছুন</button></td></tr>`).join("")+"</table></div>"}
+function saveSvc(i){let s=DB.services();s[i].category=document.getElementById("c_"+i).value;
+ s[i].name=document.getElementById("n_"+i).value;s[i].price=+document.getElementById("p_"+i).value;
+ s[i].active=document.getElementById("a_"+i).checked;DB.saveServices(s);alert("রেট আপডেট হয়েছে ✅");render()}
+function addSvc(){let s=DB.services();s.push({id:"svc"+Date.now(),category:nc.value||"অন্যান্য",name:nn.value,price:+np.value||0,active:true,desc:"তথ্য দিয়ে অর্ডার করুন — ম্যানুয়ালি ডেলিভারি।"});
+ DB.saveServices(s);render()}
+function delSvc(i){if(confirm("মুছে ফেলবেন?")){let s=DB.services();s.splice(i,1);DB.saveServices(s);render()}}
+function vRecharge(){view.innerHTML="<h3>রিচার্জ রিকোয়েস্ট</h3>"+DB.recharges().map((r,i)=>`<div class="card">
+${esc(r.mobile)} | <b>${fmt(r.amount)}</b> | TrxID: ${esc(r.trx)} | ${r.time} | <b>${r.status}</b>
+${r.status==="pending"?`<button class="btn" onclick="appr(${i},true)">অনুমোদন (ব্যালেন্স যোগ)</button>
+<button class="btn red" onclick="appr(${i},false)">বাতিল</button>`:""}</div>`).join("")}
+function appr(i,ok){let r=DB.recharges();r[i].status=ok?"approved":"rejected";
+ if(ok){let us=DB.users(),u=us.find(u=>u.mobile===r[i].mobile);if(u){u.balance+=r[i].amount;DB.saveUsers(us)}}
+ DB.saveRecharges(r);render()}
+function vUsers(){view.innerHTML="<div class='card'><table><tr><th>নাম</th><th>মোবাইল</th><th>ব্যালেন্স</th><th>ব্যালেন্স যোগ/কমান</th></tr>"+
+ DB.users().map((u,i)=>`<tr><td>${esc(u.name)}</td><td>${esc(u.mobile)}</td><td>${fmt(u.balance)}</td>
+ <td><input type="number" id="b_${i}" style="width:90px"> <button class="btn" onclick="adj(${i})">আপডেট</button></td></tr>`).join("")+"</table></div>"}
+function adj(i){let us=DB.users();us[i].balance+=+document.getElementById("b_"+i).value||0;DB.saveUsers(us);render()}
+render();
+</script></body></html>

@@ -1,0 +1,25 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IT Sheba BD — অর্ডার করুন</title><style>body{font-family:system-ui,"Noto Sans Bengali",sans-serif;background:#f4f7f5;margin:0;color:#123}main{max-width:760px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 2px 12px #0001}h1{color:#0b6b3a}input,select,textarea{width:100%;padding:12px;margin:6px 0 14px;border:1px solid #bbb;border-radius:10px;box-sizing:border-box}button{background:#0b6b3a;color:#fff;border:0;padding:13px 20px;border-radius:10px;font-size:16px;cursor:pointer}.bkash{background:#e2136e;color:#fff;padding:14px;border-radius:12px;font-size:18px}.badge{background:#e8f5ee;padding:3px 10px;border-radius:20px}</style></head><body><main>
+<h1>IT Sheba BD — সার্ভিস অর্ডার</h1><div id="services"></div>
+<div class="card"><div class="bkash">bKash Send Money: <b id="bk"></b><br><small>টাকা পাঠিয়ে TrxID-টি ফর্মে দিন</small></div>
+<form id="f"><label>আপনার নাম<input name="name" required></label><label>মোবাইল নম্বর<input name="mobile" required pattern="01[0-9]{9}"></label>
+<label>সার্ভিস<select name="service" id="svc"></select></label><label>কাজের বিবরণ<textarea name="details" rows="4" required></textarea></label>
+<label>bKash TrxID<input name="trx_id" required></label><button>অর্ডার করুন</button></form><p id="msg"></p></div>
+<p><a href="status.html">অর্ডারের অবস্থা / ডেলিভারি দেখুন</a></p></main>
+<script src="config.js"></script><script>const C=window.IT_SHEBA_CONFIG;
+const mock=()=>!C.supabaseUrl||!C.supabaseAnonKey;
+const store={get:()=>JSON.parse(localStorage.getItem("itsheba_orders")||"[]"),set:v=>localStorage.setItem("itsheba_orders",JSON.stringify(v))};
+async function sb(path,opt={}){const r=await fetch(C.supabaseUrl+"/rest/v1/"+path,{...opt,headers:{apikey:C.supabaseAnonKey,Authorization:"Bearer "+C.supabaseAnonKey,"Content-Type":"application/json",Prefer:"return=representation",...(opt.headers||{})}});if(!r.ok)throw new Error(await r.text());return r.json();}
+async function createOrder(o){o.id="ORD-"+Date.now().toString(36).toUpperCase();o.status="pending";o.created_at=new Date().toISOString();
+ if(mock()){const a=store.get();a.unshift(o);store.set(a);return o;}
+ const [row]=await sb("orders",{method:"POST",body:JSON.stringify(o)});return row;}
+async function listOrders(){if(mock())return store.get();return sb("orders?select=*&order=created_at.desc");}
+async function getOrder(id,mobile){if(mock())return store.get().find(x=>x.id===id&&x.mobile===mobile);
+ const r=await sb(`orders?select=*&id=eq.${encodeURIComponent(id)}&mobile=eq.${encodeURIComponent(mobile)}`);return r[0];}
+async function updateOrder(id,patch){if(mock()){const a=store.get();const i=a.findIndex(x=>x.id===id);a[i]={...a[i],...patch};store.set(a);return a[i];}
+ const [r]=await sb("orders?id=eq."+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(patch)});return r;}
+
+bk.textContent=C.bkashNumber;
+services.innerHTML=C.services.map(s=>`<div class="card"><b>${s.name}</b> — ${s.price?s.price+" টাকা":"আলোচনা সাপেক্ষে"}</div>`).join("");
+svc.innerHTML=C.services.map(s=>`<option value="${s.name}">${s.name}</option>`).join("");
+f.onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(f));try{const r=await createOrder(o);msg.innerHTML=`✅ অর্ডার হয়েছে! অর্ডার নম্বর: <b>${r.id}</b> — এটি সংরক্ষণ করুন। <a href="status.html">অবস্থা দেখুন</a>`;f.reset();}catch(x){msg.textContent="সমস্যা: "+x.message;}};
+</script></body></html>

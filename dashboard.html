@@ -1,0 +1,79 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT Sheba BD — ড্যাশবোর্ড</title><script src="config.js"></script><script src="app.js"></script>
+<style>body{font-family:'Noto Sans Bengali',system-ui,sans-serif;margin:0;background:#f4f7f5;color:#123}
+header{background:#0b6e4f;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:#fff;border-bottom:1px solid #ddd}
+nav button{padding:8px 14px;border:1px solid #0b6e4f;background:#fff;border-radius:20px;cursor:pointer}
+nav button.on{background:#0b6e4f;color:#fff}main{max-width:1000px;margin:auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin:10px 0;box-shadow:0 1px 4px #0001}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+input,textarea,select{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}
+.btn{background:#0b6e4f;color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}
+.badge{padding:2px 10px;border-radius:12px;background:#ffe9a8}.done{background:#b7e4c7}.rej{background:#ffc9c9}
+</style></head><body>
+<header><b>IT Sheba BD</b><span id="who"></span></header>
+<div id="auth" class="card" style="max-width:420px;margin:30px auto">
+<h2 id="authTitle">লগইন</h2>
+<input id="name" placeholder="নাম (রেজিস্ট্রেশনে লাগবে)" style="display:none">
+<input id="mobile" placeholder="মোবাইল নম্বর"><input id="pass" type="password" placeholder="পাসওয়ার্ড">
+<button class="btn" onclick="doAuth()">সাবমিট</button>
+<p><a href="#" onclick="toggleAuth();return false" id="toggle">নতুন অ্যাকাউন্ট খুলুন</a></p><p id="msg"></p></div>
+
+<div id="app" style="display:none">
+<nav id="tabs"></nav><main id="view"></main></div>
+<script>
+let reg=false,tab="home";
+function toggleAuth(){reg=!reg;authTitle.textContent=reg?"রেজিস্ট্রেশন":"লগইন";name.style.display=reg?"block":"none";toggle.textContent=reg?"লগইন করুন":"নতুন অ্যাকাউন্ট খুলুন"}
+function doAuth(){let us=DB.users();
+ if(reg){if(!name.value||!mobile.value||!pass.value)return msg.textContent="সব ঘর পূরণ করুন";
+  if(us.find(u=>u.mobile===mobile.value))return msg.textContent="এই মোবাইলে অ্যাকাউন্ট আছে";
+  us.push({name:name.value,mobile:mobile.value,pass:pass.value,balance:0,created:now()});DB.saveUsers(us);}
+ else{let u=us.find(u=>u.mobile===mobile.value&&u.pass===pass.value);if(!u)return msg.textContent="মোবাইল/পাসওয়ার্ড ভুল";}
+ DB.set("session",mobile.value);render();}
+function logout(){localStorage.removeItem("itsheba_session");location.reload()}
+const TABS=[["home","ড্যাশবোর্ড"],["services","সার্ভিসসমূহ"],["orders","আমার অর্ডার"],["recharge","রিচার্জ"],["history","কাজের ইতিহাস"],["profile","প্রোফাইল"]];
+function render(){let me=DB.me();if(!me)return;auth.style.display="none";app.style.display="block";
+ who.innerHTML=esc(me.name)+" | ব্যালেন্স: <b>"+fmt(me.balance)+"</b> <button onclick=logout()>লগআউট</button>";
+ tabs.innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join("");
+ ({home:vHome,services:vServices,orders:vOrders,recharge:vRecharge,history:vHistory,profile:vProfile}[tab])();}
+function vHome(){let me=DB.me(),o=DB.orders().filter(x=>x.mobile===me.mobile);
+ view.innerHTML=`<div class="grid">
+ <div class="card">💰 ব্যালেন্স<h2>${fmt(me.balance)}</h2><button class="btn" onclick="tab='recharge';render()">রিচার্জ করুন</button></div>
+ <div class="card">📦 মোট অর্ডার<h2>${o.length}</h2></div>
+ <div class="card">✅ ডেলিভারি<h2>${o.filter(x=>x.status==='delivered').length}</h2></div>
+ <div class="card">⏳ চলমান<h2>${o.filter(x=>x.status==='pending'||x.status==='processing').length}</h2></div></div>
+ <div class="card"><b>কীভাবে কাজ করে:</b> ব্যালেন্স রিচার্জ → সার্ভিসে অর্ডার → আমরা ম্যানুয়ালি কাজ করে ডেলিভারি দেব → "আমার অর্ডার" থেকে ডাউনলোড।</div>`}
+function vServices(){let cats=[...new Set(DB.services().filter(s=>s.active).map(s=>s.category))];
+ view.innerHTML=cats.map(c=>`<h3>${esc(c)}</h3><div class="grid">`+DB.services().filter(s=>s.active&&s.category===c).map(s=>
+ `<div class="card"><b>${esc(s.name)}</b><p>${esc(s.desc)}</p><h3>${s.price?fmt(s.price):"ফ্রি"}</h3>
+ <textarea id="d_${s.id}" placeholder="আপনার তথ্য / বিবরণ লিখুন"></textarea>
+ <button class="btn" onclick="order('${s.id}')">অর্ডার করুন</button></div>`).join("")+"</div>").join("")}
+function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
+ if(me.balance<s.price){alert("ব্যালেন্স কম — আগে রিচার্জ করুন");tab="recharge";return render()}
+ if(!confirm(s.name+" — "+fmt(s.price)+" ব্যালেন্স থেকে কাটা হবে?"))return;
+ DB.updateMe(u=>u.balance-=s.price);
+ let o=DB.orders();o.unshift({id:"ORD"+Date.now().toString().slice(-8),mobile:me.mobile,service:s.name,rate:s.price,
+  details:document.getElementById("d_"+id).value,status:"pending",time:now(),delivery:""});DB.saveOrders(o);
+ alert("অর্ডার হয়েছে ✅");tab="orders";render()}
+function orderTable(list){return `<div class="card"><table><tr><th>অর্ডার</th><th>সার্ভিস</th><th>রেট</th><th>সময়</th><th>অবস্থা</th><th>ডেলিভারি</th></tr>`+
+ list.map(o=>`<tr><td>${o.id}</td><td>${esc(o.service)}</td><td>${fmt(o.rate)}</td><td>${o.time}</td>
+ <td><span class="badge ${o.status==='delivered'?'done':o.status==='rejected'?'rej':''}">${{pending:"অপেক্ষমাণ",processing:"কাজ চলছে",delivered:"ডেলিভারি হয়েছে",rejected:"বাতিল (রিফান্ড)"}[o.status]}</span></td>
+ <td>${o.status==='delivered'&&o.delivery?`<a href="${esc(o.delivery)}" target="_blank">⬇ ডাউনলোড</a>`:"—"}</td></tr>`).join("")+"</table></div>"}
+function vOrders(){view.innerHTML="<h3>আমার অর্ডার</h3>"+orderTable(DB.orders().filter(o=>o.mobile===DB.me().mobile))}
+function vHistory(){let me=DB.me();view.innerHTML="<h3>কাজের ইতিহাস</h3>"+orderTable(DB.orders().filter(o=>o.mobile===me.mobile))+
+ "<h3>রিচার্জ ইতিহাস</h3><div class='card'><table><tr><th>পরিমাণ</th><th>TrxID</th><th>সময়</th><th>অবস্থা</th></tr>"+
+ DB.recharges().filter(r=>r.mobile===me.mobile).map(r=>`<tr><td>${fmt(r.amount)}</td><td>${esc(r.trx)}</td><td>${r.time}</td><td>${r.status}</td></tr>`).join("")+"</table></div>"}
+function vRecharge(){view.innerHTML=`<div class="card"><h3>ব্যালেন্স রিচার্জ</h3>
+<p>bKash (Send Money): <b>${esc(window.IT_SHEBA_CONFIG.bkashNumber)}</b><br>টাকা পাঠিয়ে TrxID দিন — অ্যাডমিন যাচাই করে ব্যালেন্স যোগ করবেন।</p>
+<input id="amt" type="number" placeholder="পরিমাণ (টাকা)"><input id="trx" placeholder="bKash TrxID">
+<button class="btn" onclick="recharge()">রিচার্জ রিকোয়েস্ট পাঠান</button></div>`}
+function recharge(){if(!amt.value||!trx.value)return alert("পরিমাণ ও TrxID দিন");
+ let r=DB.recharges();r.unshift({id:"R"+Date.now(),mobile:DB.me().mobile,amount:+amt.value,trx:trx.value,status:"pending",time:now()});
+ DB.saveRecharges(r);alert("রিকোয়েস্ট পাঠানো হয়েছে ✅");tab="history";render()}
+function vProfile(){let me=DB.me();view.innerHTML=`<div class="card"><h3>প্রোফাইল</h3>
+<p>নাম: <b>${esc(me.name)}</b><br>মোবাইল: ${esc(me.mobile)}<br>ব্যালেন্স: ${fmt(me.balance)}<br>অ্যাকাউন্ট খোলা: ${me.created||""}</p>
+<input id="newname" value="${esc(me.name)}"><button class="btn" onclick="DB.updateMe(u=>u.name=newname.value);render()">নাম আপডেট</button></div>`}
+window.addEventListener("itsheba-services-loaded",()=>{if(DB.me())render()});
+if(DB.me())render();
+</script></body></html>

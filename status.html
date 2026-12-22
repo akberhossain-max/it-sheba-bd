@@ -1,0 +1,18 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>অর্ডারের অবস্থা</title><style>body{font-family:system-ui,"Noto Sans Bengali",sans-serif;background:#f4f7f5;margin:0;color:#123}main{max-width:760px;margin:auto;padding:20px}.card{background:#fff;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 2px 12px #0001}h1{color:#0b6b3a}input,select,textarea{width:100%;padding:12px;margin:6px 0 14px;border:1px solid #bbb;border-radius:10px;box-sizing:border-box}button{background:#0b6b3a;color:#fff;border:0;padding:13px 20px;border-radius:10px;font-size:16px;cursor:pointer}.bkash{background:#e2136e;color:#fff;padding:14px;border-radius:12px;font-size:18px}.badge{background:#e8f5ee;padding:3px 10px;border-radius:20px}</style></head><body><main><h1>অর্ডারের অবস্থা ও ডেলিভারি</h1>
+<div class="card"><form id="f"><label>অর্ডার নম্বর<input name="id" required></label><label>মোবাইল নম্বর<input name="mobile" required></label><button>দেখুন</button></form><div id="out"></div></div></main>
+<script src="config.js"></script><script>const C=window.IT_SHEBA_CONFIG;
+const mock=()=>!C.supabaseUrl||!C.supabaseAnonKey;
+const store={get:()=>JSON.parse(localStorage.getItem("itsheba_orders")||"[]"),set:v=>localStorage.setItem("itsheba_orders",JSON.stringify(v))};
+async function sb(path,opt={}){const r=await fetch(C.supabaseUrl+"/rest/v1/"+path,{...opt,headers:{apikey:C.supabaseAnonKey,Authorization:"Bearer "+C.supabaseAnonKey,"Content-Type":"application/json",Prefer:"return=representation",...(opt.headers||{})}});if(!r.ok)throw new Error(await r.text());return r.json();}
+async function createOrder(o){o.id="ORD-"+Date.now().toString(36).toUpperCase();o.status="pending";o.created_at=new Date().toISOString();
+ if(mock()){const a=store.get();a.unshift(o);store.set(a);return o;}
+ const [row]=await sb("orders",{method:"POST",body:JSON.stringify(o)});return row;}
+async function listOrders(){if(mock())return store.get();return sb("orders?select=*&order=created_at.desc");}
+async function getOrder(id,mobile){if(mock())return store.get().find(x=>x.id===id&&x.mobile===mobile);
+ const r=await sb(`orders?select=*&id=eq.${encodeURIComponent(id)}&mobile=eq.${encodeURIComponent(mobile)}`);return r[0];}
+async function updateOrder(id,patch){if(mock()){const a=store.get();const i=a.findIndex(x=>x.id===id);a[i]={...a[i],...patch};store.set(a);return a[i];}
+ const [r]=await sb("orders?id=eq."+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(patch)});return r;}
+
+f.onsubmit=async e=>{e.preventDefault();const o=await getOrder(f.id.value.trim(),f.mobile.value.trim());
+out.innerHTML=o?`<p>সার্ভিস: ${o.service}</p><p>অবস্থা: <span class="badge">${o.status}</span></p>`+(o.delivery_url?`<p><a href="${o.delivery_url}" download>⬇ ডেলিভারি ডাউনলোড করুন</a></p>`:"<p>ডেলিভারি এখনো তৈরি হয়নি।</p>")+(o.delivery_note?`<p>${o.delivery_note}</p>`:""):"অর্ডার পাওয়া যায়নি।";};
+</script></body></html>
