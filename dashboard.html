@@ -1,24 +1,49 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IT Sheba BD — ড্যাশবোর্ড</title><script src="config.js?v=2055"></script><script src="app.js?v=2055"></script>
-<style>body{font-family:'Noto Sans Bengali',system-ui,sans-serif;margin:0;background:#f4f7f5;color:#123}
-header{background:#0b6e4f;color:#fff;padding:14px 18px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
-nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:#fff;border-bottom:1px solid #ddd}
-nav button{padding:8px 14px;border:1px solid #0b6e4f;background:#fff;border-radius:20px;cursor:pointer}
-nav button.on{background:#0b6e4f;color:#fff}main{max-width:1000px;margin:auto;padding:16px}
-.card{background:#fff;border-radius:12px;padding:16px;margin:10px 0;box-shadow:0 1px 4px #0001}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-input,textarea,select{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}
-.btn{background:#0b6e4f;color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer}
-table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}
-.badge{padding:2px 10px;border-radius:12px;background:#ffe9a8}.done{background:#b7e4c7}.rej{background:#ffc9c9}
+<title>IT Sheba BD — ড্যাশবোর্ড</title><script src="config.js?v=2102"></script><script src="app.js?v=2102"></script>
+<style>*{box-sizing:border-box}body{font-family:'Noto Sans Bengali',system-ui,sans-serif;margin:0;color:#123;min-height:100dvh;background:linear-gradient(160deg,#063d2c 0%,#0b6e4f 45%,#12a150 100%) fixed}
+header{position:sticky;top:0;z-index:20;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:rgba(6,61,44,.92);backdrop-filter:blur(8px);box-shadow:0 4px 18px #0003;font-size:19px}
+header button{background:#fff;color:#0b6e4f;border:0;padding:6px 14px;border-radius:20px;font-weight:700;cursor:pointer}
+nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px;background:#ffffffee;border-bottom:1px solid #ddd;position:sticky;top:57px;z-index:15}
+nav button{padding:9px 18px;border:2px solid #0b6e4f;background:#fff;color:#0b6e4f;font-weight:700;border-radius:24px;cursor:pointer;font-size:15px}
+nav button.on{background:linear-gradient(135deg,#0b6e4f,#12a150);color:#fff;box-shadow:0 4px 12px #0b6e4f55}
+main{max-width:1000px;margin:auto;padding:18px 16px 40px}
+.card{background:#fff;border-radius:18px;padding:20px;margin:12px 0;box-shadow:0 8px 28px #00000022}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.grid .card{margin:0;text-align:center;transition:transform .15s,box-shadow .15s}
+.grid .card:hover{transform:translateY(-3px);box-shadow:0 14px 34px #00000030}
+.grid .card h2{font-size:34px;margin:8px 0;color:#0b6e4f}.grid .card h3{color:#0b6e4f;font-size:24px;margin:8px 0}
+input,textarea,select{width:100%;padding:13px 15px;margin:6px 0;border:2px solid #d7e3dc;border-radius:12px;font-size:16px;background:#fbfdfc}
+input:focus,textarea:focus{outline:none;border-color:#12a150;box-shadow:0 0 0 4px #12a15026;background:#fff}
+.btn{background:linear-gradient(135deg,#0b6e4f,#12a150);color:#fff;border:0;padding:12px 22px;border-radius:12px;cursor:pointer;font-size:16px;font-weight:700;box-shadow:0 6px 16px #0b6e4f44}
+.btn:active{transform:scale(.98)}
+table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}td,th{padding:10px;border-bottom:1px solid #eee;text-align:left;white-space:nowrap}
+.badge{padding:3px 12px;border-radius:12px;background:#ffe9a8;font-weight:700}.done{background:#b7e4c7}.rej{background:#ffc9c9}
+/* ===== Centered login ===== */
+#auth{min-height:calc(100dvh - 57px);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.auth-card{width:100%;max-width:420px;background:#fff;border-radius:26px;padding:36px 32px 28px;text-align:center;box-shadow:0 24px 60px #00000055}
+.logo{width:82px;height:82px;margin:0 auto 14px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#fff;background:linear-gradient(135deg,#0b6e4f,#12a150 60%,#f5b301);box-shadow:0 12px 28px #0b6e4f66}
+.auth-card h1{margin:0;font-size:29px;color:#063d2c}.auth-card .sub{margin:6px 0 4px;color:#5a6b62}
+.auth-card h2{margin:14px 0 10px;color:#0b6e4f;font-size:22px}
+.auth-card label{display:block;text-align:left;font-weight:700;color:#33463c;margin-top:10px}
+.auth-card .btn{width:100%;padding:15px;font-size:18px;margin-top:16px;border-radius:14px}
+.auth-card a{color:#0b6e4f;font-weight:700;text-decoration:none}
+#msg{color:#c0392b;font-weight:700;min-height:22px;margin:10px 0 0}
+.ver{color:#9db3a8;font-size:12px;margin-top:14px}
+@media(max-width:480px){.auth-card{padding:30px 22px 24px}nav{top:53px}}
 </style></head><body>
-<header><b>IT Sheba BD</b><span id="who"></span></header>
-<div id="auth" class="card" style="max-width:420px;margin:30px auto">
+<header><b>⚡ IT Sheba BD</b><span id="who"></span></header>
+<div id="auth"><div class="auth-card">
+<div class="logo">IT</div>
+<h1>IT Sheba BD</h1><p class="sub">সব ডিজিটাল সেবা এক জায়গায়</p>
 <h2 id="authTitle">লগইন</h2>
 <input id="authName" placeholder="নাম (রেজিস্ট্রেশনে লাগবে)" style="display:none">
-<input id="authMobile" placeholder="মোবাইল নম্বর"><input id="authPass" type="password" placeholder="পাসওয়ার্ড">
-<button class="btn" onclick="doAuth()">সাবমিট</button>
-<p><a href="#" onclick="toggleAuth();return false" id="toggle">নতুন অ্যাকাউন্ট খুলুন</a></p><p id="msg"></p></div>
+<label>📱 মোবাইল নম্বর</label>
+<input id="authMobile" inputmode="tel" placeholder="মোবাইল নম্বর">
+<label>🔒 পাসওয়ার্ড</label>
+<input id="authPass" type="password" placeholder="পাসওয়ার্ড" onkeydown="if(event.key==='Enter')doAuth()">
+<button class="btn" onclick="doAuth()">লগইন করুন ➜</button>
+<p><a href="#" onclick="toggleAuth();return false" id="toggle">নতুন অ্যাকাউন্ট খুলুন</a></p><p id="msg"></p>
+<div class="ver">সংস্করণ 22.12-2102</div></div></div>
 
 <div id="app" style="display:none">
 <nav id="tabs"></nav><div id="banner" style="display:none;max-width:1000px;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#d3f9d8;border:2px solid #0b6e4f;font-size:17px"></div><main id="view"></main></div>

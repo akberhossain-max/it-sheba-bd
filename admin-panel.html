@@ -1,15 +1,38 @@
 <!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IT Sheba BD — অ্যাডমিন প্যানেল</title><script src="config.js?v=2055"></script><script src="app.js?v=2055"></script>
-<style>body{font-family:'Noto Sans Bengali',system-ui,sans-serif;margin:0;background:#f4f7f5}
-header{background:#123;color:#fff;padding:14px 18px}nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:#fff}
-nav button{padding:8px 14px;border:1px solid #123;background:#fff;border-radius:20px;cursor:pointer}nav button.on{background:#123;color:#fff}
-main{max-width:1100px;margin:auto;padding:16px}.card{background:#fff;border-radius:12px;padding:16px;margin:10px 0;box-shadow:0 1px 4px #0001}
-input,select{padding:8px;border:1px solid #ccc;border-radius:8px}.btn{background:#0b6e4f;color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer}
-.btn.red{background:#c0392b}table{width:100%;border-collapse:collapse}td,th{padding:7px;border-bottom:1px solid #eee;text-align:left}</style></head><body>
-<header><b>IT Sheba BD — অ্যাডমিন প্যানেল</b> <small>সংস্করণ 22.12-2055</small></header>
-<div id="login" class="card" style="max-width:380px;margin:40px auto"><h3>অ্যাডমিন লগইন</h3>
-<input id="pw" type="password" placeholder="পাসওয়ার্ড" style="width:100%"><br><br>
-<button class="btn" onclick="adminLogin()">লগইন</button><p id="amsg"></p></div>
+<title>IT Sheba BD — অ্যাডমিন প্যানেল</title><script src="config.js?v=2102"></script><script src="app.js?v=2102"></script>
+<style>*{box-sizing:border-box}body{font-family:'Noto Sans Bengali',system-ui,sans-serif;margin:0;min-height:100dvh;color:#123;background:linear-gradient(160deg,#0a1f33 0%,#123a5c 50%,#0b6e4f 115%) fixed}
+header{position:sticky;top:0;z-index:20;color:#fff;padding:14px 20px;background:rgba(10,31,51,.93);backdrop-filter:blur(8px);box-shadow:0 4px 18px #0004;font-size:19px}
+header small{opacity:.75;font-size:12px}
+nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px;background:#ffffffee;border-bottom:1px solid #ddd;position:sticky;top:57px;z-index:15}
+nav button{padding:9px 18px;border:2px solid #123a5c;background:#fff;color:#123a5c;font-weight:700;border-radius:24px;cursor:pointer;font-size:15px}
+nav button.on{background:linear-gradient(135deg,#123a5c,#0b6e4f);color:#fff;box-shadow:0 4px 12px #123a5c55}
+main{max-width:1100px;margin:auto;padding:18px 16px 40px}
+.card{background:#fff;border-radius:18px;padding:20px;margin:12px 0;box-shadow:0 8px 28px #00000026}
+input,select{padding:11px 13px;border:2px solid #d7e0e8;border-radius:11px;font-size:15px;background:#fbfcfd;margin:4px 0}
+input:focus{outline:none;border-color:#0b6e4f;box-shadow:0 0 0 4px #0b6e4f22;background:#fff}
+.btn{background:linear-gradient(135deg,#0b6e4f,#12a150);color:#fff;border:0;padding:11px 20px;border-radius:11px;cursor:pointer;font-size:15px;font-weight:700;box-shadow:0 5px 14px #0b6e4f3d;margin:4px 2px}
+.btn:active{transform:scale(.98)}.btn.red{background:linear-gradient(135deg,#c0392b,#e74c3c);box-shadow:0 5px 14px #c0392b3d}
+table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}td,th{padding:9px;border-bottom:1px solid #eee;text-align:left;white-space:nowrap}
+/* ===== Centered admin login ===== */
+#login{min-height:calc(100dvh - 57px);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.login-card{width:100%;max-width:420px;background:#fff;border-radius:26px;padding:36px 32px 28px;text-align:center;box-shadow:0 24px 60px #00000060}
+.logo{width:82px;height:82px;margin:0 auto 14px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:38px;color:#fff;background:linear-gradient(135deg,#123a5c,#0b6e4f 65%,#f5b301);box-shadow:0 12px 28px #123a5c66}
+.login-card h1{margin:0;font-size:27px;color:#0a1f33}.login-card .sub{margin:6px 0 4px;color:#5a6b7a}
+.login-card label{display:block;text-align:left;font-weight:700;color:#33424f;margin-top:14px}
+.login-card input{width:100%;padding:14px 15px;font-size:16px}
+.login-card .btn{width:100%;padding:15px;font-size:18px;margin-top:16px;border-radius:14px}
+#amsg{color:#c0392b;font-weight:700;min-height:22px;margin:10px 0 0}
+.ver{color:#9db0bf;font-size:12px;margin-top:14px}
+@media(max-width:480px){.login-card{padding:30px 22px 24px}nav{top:53px}}
+</style></head><body>
+<header><b>⚡ IT Sheba BD — অ্যাডমিন প্যানেল</b> <small>সংস্করণ 22.12-2102</small></header>
+<div id="login"><div class="login-card">
+<div class="logo">🛡️</div>
+<h1>অ্যাডমিন প্যানেল</h1><p class="sub">IT Sheba BD পরিচালনা করুন</p>
+<label>🔒 অ্যাডমিন পাসওয়ার্ড</label>
+<input id="pw" type="password" placeholder="পাসওয়ার্ড" onkeydown="if(event.key==='Enter')adminLogin()">
+<button class="btn" onclick="adminLogin()">লগইন করুন ➜</button><p id="amsg"></p>
+<div class="ver">সংস্করণ 22.12-2102</div></div></div>
 <div id="app" style="display:none"><nav id="tabs"></nav><div id="banner" style="display:none;max-width:1100px;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#d3f9d8;border:2px solid #0b6e4f;font-size:17px"></div><main id="view"></main></div>
 <script>
 let tab="orders";const uploadedDelivery={};
