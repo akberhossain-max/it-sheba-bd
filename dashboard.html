@@ -21,7 +21,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <p><a href="#" onclick="toggleAuth();return false" id="toggle">নতুন অ্যাকাউন্ট খুলুন</a></p><p id="msg"></p></div>
 
 <div id="app" style="display:none">
-<nav id="tabs"></nav><main id="view"></main></div>
+<nav id="tabs"></nav><div id="banner" style="display:none;max-width:1000px;margin:12px auto 0;padding:14px 18px;border-radius:12px;background:#d3f9d8;border:2px solid #0b6e4f;font-size:17px"></div><main id="view"></main></div>
 <script>
 let reg=false,tab="home";
 const $=id=>document.getElementById(id);
@@ -59,7 +59,7 @@ function vServices(){let cats=[...new Set(DB.services().filter(s=>s.active).map(
  view.innerHTML=cats.map(c=>`<h3>${esc(c)}</h3><div class="grid">`+DB.services().filter(s=>s.active&&s.category===c).map(s=>
  `<div class="card"><b>${esc(s.name)}</b><p>${esc(s.desc)}</p><h3>${s.price?fmt(s.price):"ফ্রি"}</h3>
  <textarea id="d_${s.id}" placeholder="আপনার তথ্য / বিবরণ লিখুন"></textarea>
- <button class="btn" onclick="order('${s.id}')">অর্ডার করুন</button></div>`).join("")+"</div>").join("")}
+ <button class="btn" onclick="order('${s.id}')">অর্ডার করুন</button><div id="cf_${s.id}" style="display:none;margin-top:10px;padding:12px;background:#fff8db;border:2px solid #e6a817;border-radius:10px"></div></div>`).join("")+"</div>").join("")}
 async function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
  if(!s||!me)return alert("আবার লগইন করুন");
  // Always refresh live balance first: admin recharge approval changes server balance,
@@ -71,20 +71,26 @@ async function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
  if(Number(me.balance)<Number(s.price)){
    alert("ব্যালেন্স কম — অর্ডার হয়নি।\nসার্ভিসের রেট: "+fmt(s.price)+"\nআপনার ব্যালেন্স: "+fmt(me.balance)+"\nআরো লাগবে: "+fmt(s.price-me.balance)+"\nআগে রিচার্জ করে অ্যাডমিনের অনুমোদন নিন।");
    tab="recharge";return render()}
- if(!confirm(s.name+" — "+fmt(s.price)+" ব্যালেন্স থেকে কাটা হবে?\nবর্তমান ব্যালেন্স: "+fmt(me.balance)))return;
+ // Inline confirmation (native confirm() is suppressed in some in-app browsers)
+ let box=document.getElementById("cf_"+id);
+ if(box&&box.dataset.ready!=="1"){box.style.display="block";box.dataset.ready="1";
+  box.innerHTML="<b>নিশ্চিত করুন:</b> "+esc(s.name)+" — "+fmt(s.price)+" ব্যালেন্স থেকে কাটা হবে। বর্তমান ব্যালেন্স: "+fmt(me.balance)+
+  "<br><br><button class='btn' onclick=\"order('"+id+"')\">✅ হ্যাঁ, অর্ডার কনফার্ম করুন</button> "+
+  "<button class='btn' style='background:#888' onclick=\"document.getElementById('cf_"+id+"').style.display='none';document.getElementById('cf_"+id+"').dataset.ready=''\">বাতিল</button>";
+  box.scrollIntoView({behavior:"smooth",block:"center"});return}
  let det=document.getElementById("d_"+id).value;
  let res=await sbRpc("create_order",{p_mobile:me.mobile,p_pass:me.pass,p_service_id:id,p_details:det});
  if(!res)return alert("সার্ভারে সংযোগ হয়নি — টাকা কাটা হয়নি, অর্ডারও হয়নি। আবার চেষ্টা করুন।");
  if(!res.ok){alert(res.msg||"অর্ডার হয়নি — টাকা কাটা হয়নি।");tab="recharge";return render()}
  DB.updateMe(u=>u.balance=Number(res.balance));
  let o=DB.orders().filter(x=>x.id!==res.order.id);o.unshift({...res.order,time:now()});DB.saveOrders(o);
- alert("অর্ডার কনফার্ম হয়েছে ✅\nঅর্ডার নম্বর: "+res.order.id+"\nকাটা হয়েছে: "+fmt(res.order.rate)+"\nনতুন ব্যালেন্স: "+fmt(res.balance));
- tab="orders";render()}
+ tab="orders";render();showBanner("✅ অর্ডার কনফার্ম হয়েছে! অর্ডার নম্বর: <b>"+res.order.id+"</b> | কাটা হয়েছে: "+fmt(res.order.rate)+" | নতুন ব্যালেন্স: "+fmt(res.balance)+" | অবস্থা: অপেক্ষমাণ — অ্যাডমিন কাজ শুরু করলে এখানে 'কাজ চলছে' দেখাবে।")}
 function orderTable(list){return `<div class="card"><table><tr><th>অর্ডার</th><th>সার্ভিস</th><th>রেট</th><th>সময়</th><th>অবস্থা</th><th>ডেলিভারি</th></tr>`+
  list.map(o=>`<tr><td>${o.id}</td><td>${esc(o.service)}</td><td>${fmt(o.rate)}</td><td>${o.time}</td>
  <td><span class="badge ${o.status==='delivered'?'done':o.status==='rejected'?'rej':''}">${{pending:"অপেক্ষমাণ",processing:"কাজ চলছে",delivered:"ডেলিভারি হয়েছে",rejected:"বাতিল (রিফান্ড)"}[o.status]}</span></td>
  <td>${o.status==='delivered'&&o.delivery?`<a href="${esc(o.delivery)}" target="_blank">⬇ ডাউনলোড</a>`:"—"}</td></tr>`).join("")+"</table></div>"}
-function vOrders(){view.innerHTML="<h3>আমার অর্ডার</h3>"+orderTable(DB.orders().filter(o=>o.mobile===DB.me().mobile))}
+function showBanner(html){let b=document.getElementById("banner");b.innerHTML=html;b.style.display="block";b.scrollIntoView({behavior:"smooth"})}
+function vOrders(){view.innerHTML="<h3>আমার অর্ডার</h3><button class='btn' onclick='refreshLive()'>🔄 অবস্থা রিফ্রেশ করুন</button>"+orderTable(DB.orders().filter(o=>o.mobile===DB.me().mobile))}
 function vHistory(){let me=DB.me();view.innerHTML="<h3>কাজের ইতিহাস</h3>"+orderTable(DB.orders().filter(o=>o.mobile===me.mobile))+
  "<h3>রিচার্জ ইতিহাস</h3><div class='card'><table><tr><th>পরিমাণ</th><th>TrxID</th><th>সময়</th><th>অবস্থা</th></tr>"+
  DB.recharges().filter(r=>r.mobile===me.mobile).map(r=>`<tr><td>${fmt(r.amount)}</td><td>${esc(r.trx)}</td><td>${r.time}</td><td>${r.status}</td></tr>`).join("")+"</table></div>"}
@@ -97,7 +103,7 @@ async function recharge(){const amtEl=$("amt"),trxEl=$("trx");if(!amtEl.value||!
  let r=DB.recharges();
  if(res){if(!res.ok)return alert(res.msg);r.unshift({...res.recharge,time:now()});}
  else return alert("সার্ভারে সংযোগ হয়নি — রিচার্জ রিকোয়েস্ট পাঠানো হয়নি। আবার চেষ্টা করুন।");
- DB.saveRecharges(r);alert("রিকোয়েস্ট পাঠানো হয়েছে ✅");tab="history";render()}
+ DB.saveRecharges(r);tab="history";render();showBanner("✅ রিচার্জ রিকোয়েস্ট পাঠানো হয়েছে — অ্যাডমিন অনুমোদন করলেই ব্যালেন্স যোগ হবে।")}
 function vProfile(){let me=DB.me();view.innerHTML=`<div class="card"><h3>প্রোফাইল</h3>
 <p>নাম: <b>${esc(me.name)}</b><br>মোবাইল: ${esc(me.mobile)}<br>ব্যালেন্স: ${fmt(me.balance)}<br>অ্যাকাউন্ট খোলা: ${me.created||""}</p>
 <input id="newname" value="${esc(me.name)}"><button class="btn" onclick="DB.updateMe(u=>u.name=newname.value);render()">নাম আপডেট</button></div>`}

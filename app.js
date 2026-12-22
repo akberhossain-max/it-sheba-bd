@@ -69,8 +69,8 @@ async function sbRpc(fn,args){
     const r=await fetch(cfg.supabaseUrl+"/rest/v1/rpc/"+fn,{method:"POST",
       headers:{apikey:cfg.supabaseAnonKey,Authorization:"Bearer "+cfg.supabaseAnonKey,"Content-Type":"application/json"},
       body:JSON.stringify(args)});
-    if(r.status===404||r.status===401||r.status===403)return null; // function/grants not installed yet
-    if(!r.ok)return null;
+    if(!r.ok){let t=await r.text().catch(()=>"");console.warn("RPC HTTP",fn,r.status,t);
+      return {ok:false,msg:"সার্ভার ত্রুটি ("+r.status+") — কাজটি হয়নি। আবার চেষ্টা করুন।"}}
     return await r.json();
   }catch(e){console.warn("RPC failed",fn,e);return null}
 }
