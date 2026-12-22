@@ -45,7 +45,7 @@ function vOrders(){view.innerHTML="<h3>সব অর্ডার</h3>"+(DB.order
 <button class="btn" onclick="setOrder(${i},'delivered')">ডেলিভারি দিন</button>
 <button class="btn red" onclick="setOrder(${i},'rejected')">বাতিল + রিফান্ড</button></div>`).join("")||"<p>অর্ডার নেই</p>")}
 async function setOrder(i,st){let o=DB.orders(),x=o[i];
- if(sessionStorage.adminPass){await adminRpc("admin_set_order",{p_order_id:x.id,p_status:st,p_delivery:document.getElementById("del_"+i).value});return}
+ if(sessionStorage.adminPass){await adminRpc("admin_set_order",{p_id:x.id,p_status:st,p_delivery:document.getElementById("del_"+i).value});return}
  if(st==="rejected"&&x.status!=="rejected"){let us=DB.users(),u=us.find(u=>u.mobile===x.mobile);if(u){u.balance+=x.rate;DB.saveUsers(us)}}
  x.status=st;x.delivery=document.getElementById("del_"+i).value;DB.saveOrders(o);render()}
 function vRates(){view.innerHTML=`<h3>প্রতিটা কাজের রেট আপডেট করুন</h3>
@@ -59,11 +59,11 @@ DB.services().map((s,i)=>`<tr><td><input value="${esc(s.category)}" id="c_${i}">
 <td><button class="btn" onclick="saveSvc(${i})">সেভ</button>
 <button class="btn red" onclick="delSvc(${i})">মুছুন</button></td></tr>`).join("")+"</table></div>"}
 async function saveSvc(i){let s=DB.services();
- if(sessionStorage.adminPass){let r=await adminRpc("admin_save_service",{p_id:s[i].id,p_category:document.getElementById("c_"+i).value,p_name:document.getElementById("n_"+i).value,p_price:+document.getElementById("p_"+i).value,p_active:document.getElementById("a_"+i).checked});if(r)alert("Live রেট আপডেট হয়েছে ✅");return}
+ if(sessionStorage.adminPass){let r=await adminRpc("admin_save_service",{p_id:s[i].id,p_category:document.getElementById("c_"+i).value,p_name:document.getElementById("n_"+i).value,p_price:+document.getElementById("p_"+i).value,p_active:document.getElementById("a_"+i).checked,p_descr:s[i].desc||""});if(r)alert("Live রেট আপডেট হয়েছে ✅");return}
  s[i].category=document.getElementById("c_"+i).value;
  s[i].name=document.getElementById("n_"+i).value;s[i].price=+document.getElementById("p_"+i).value;
  s[i].active=document.getElementById("a_"+i).checked;DB.saveServices(s);alert("রেট আপডেট হয়েছে ✅");render()}
-async function addSvc(){if(sessionStorage.adminPass){await adminRpc("admin_save_service",{p_id:"svc"+Date.now(),p_category:nc.value||"অন্যান্য",p_name:nn.value,p_price:+np.value||0,p_active:true});return}
+async function addSvc(){if(sessionStorage.adminPass){await adminRpc("admin_save_service",{p_id:"svc"+Date.now(),p_category:nc.value||"অন্যান্য",p_name:nn.value,p_price:+np.value||0,p_active:true,p_descr:""});return}
  let s=DB.services();s.push({id:"svc"+Date.now(),category:nc.value||"অন্যান্য",name:nn.value,price:+np.value||0,active:true,desc:"তথ্য দিয়ে অর্ডার করুন — ম্যানুয়ালি ডেলিভারি।"});
  DB.saveServices(s);render()}
 async function delSvc(i){if(!confirm("মুছে ফেলবেন?"))return;let s=DB.services();
@@ -74,7 +74,7 @@ ${esc(r.mobile)} | <b>${fmt(r.amount)}</b> | TrxID: ${esc(r.trx)} | ${r.time} | 
 ${r.status==="pending"?`<button class="btn" onclick="appr(${i},true)">অনুমোদন (ব্যালেন্স যোগ)</button>
 <button class="btn red" onclick="appr(${i},false)">বাতিল</button>`:""}</div>`).join("")}
 async function appr(i,ok){let r=DB.recharges();
- if(sessionStorage.adminPass){let x=await adminRpc("admin_approve_recharge",{p_recharge_id:r[i].id,p_approve:ok});if(x&&ok)alert("অনুমোদন হয়েছে — customer-এর live ব্যালেন্সে "+fmt(r[i].amount)+" যোগ হয়েছে ✅");return}
+ if(sessionStorage.adminPass){if(!ok)return alert("Live reject এখনো চালু হয়নি — অনুমোদন না দিলে pending-ই থাকবে, ব্যালেন্স যোগ হবে না।");let x=await adminRpc("admin_approve_recharge",{p_id:r[i].id});if(x)alert("অনুমোদন হয়েছে — customer-এর live ব্যালেন্সে "+fmt(r[i].amount)+" যোগ হয়েছে ✅");return}
  r[i].status=ok?"approved":"rejected";
  if(ok){let us=DB.users(),u=us.find(u=>u.mobile===r[i].mobile);if(u){u.balance+=r[i].amount;DB.saveUsers(us)}}
  DB.saveRecharges(r);render()}
@@ -82,7 +82,7 @@ function vUsers(){view.innerHTML="<div class='card'><table><tr><th>নাম</th
  DB.users().map((u,i)=>`<tr><td>${esc(u.name)}</td><td>${esc(u.mobile)}</td><td>${fmt(u.balance)}</td>
  <td><input type="number" id="b_${i}" style="width:90px"> <button class="btn" onclick="adj(${i})">আপডেট</button></td></tr>`).join("")+"</table></div>"}
 async function adj(i){let us=DB.users(),amt=+document.getElementById("b_"+i).value||0;
- if(sessionStorage.adminPass){await adminRpc("admin_adjust_balance",{p_mobile:us[i].mobile,p_amount:amt});return}
+ if(sessionStorage.adminPass){await adminRpc("admin_adjust_balance",{p_mobile:us[i].mobile,p_delta:amt});return}
  us[i].balance+=amt;DB.saveUsers(us);render()}
 if(sessionStorage.adminPass)adminReload().then(ok=>{if(!ok)render()});else render();
 </script></body></html>

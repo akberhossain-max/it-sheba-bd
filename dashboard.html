@@ -46,7 +46,7 @@ function logout(){localStorage.removeItem("itsheba_session");location.reload()}
 const TABS=[["home","ড্যাশবোর্ড"],["services","সার্ভিসসমূহ"],["orders","আমার অর্ডার"],["recharge","রিচার্জ"],["history","কাজের ইতিহাস"],["profile","প্রোফাইল"]];
 function render(){let me=DB.me();if(!me)return;auth.style.display="none";app.style.display="block";
  who.innerHTML=esc(me.name)+" | ব্যালেন্স: <b>"+fmt(me.balance)+"</b> <button onclick=logout()>লগআউট</button>";
- tabs.innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join("");
+ tabs.innerHTML=TABS.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="tab='${t[0]}';render();refreshLive()">${t[1]}</button>`).join("");
  ({home:vHome,services:vServices,orders:vOrders,recharge:vRecharge,history:vHistory,profile:vProfile}[tab])();}
 function vHome(){let me=DB.me(),o=DB.orders().filter(x=>x.mobile===me.mobile);
  view.innerHTML=`<div class="grid">
@@ -102,5 +102,9 @@ function vProfile(){let me=DB.me();view.innerHTML=`<div class="card"><h3>প্�
 <p>নাম: <b>${esc(me.name)}</b><br>মোবাইল: ${esc(me.mobile)}<br>ব্যালেন্স: ${fmt(me.balance)}<br>অ্যাকাউন্ট খোলা: ${me.created||""}</p>
 <input id="newname" value="${esc(me.name)}"><button class="btn" onclick="DB.updateMe(u=>u.name=newname.value);render()">নাম আপডেট</button></div>`}
 window.addEventListener("itsheba-services-loaded",()=>{if(DB.me())render()});
-if(DB.me())render();
+let refreshing=false;
+async function refreshLive(){let me=DB.me();if(refreshing||!me||!me.pass)return;refreshing=true;
+ let f=await sbRpc("login_user",{p_mobile:me.mobile,p_pass:me.pass});refreshing=false;
+ if(f&&f.ok){syncAccount(f,me.pass);render()}}
+if(DB.me()){render();refreshLive()}
 </script></body></html>
