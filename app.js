@@ -104,7 +104,7 @@ async function uploadDeliveryFile(file,orderId){
   try{
     const r=await fetch(cfg.supabaseUrl+"/storage/v1/object/deliveries/"+path,
       {method:"POST",headers:{apikey:cfg.supabaseAnonKey,Authorization:"Bearer "+cfg.supabaseAnonKey,
-       "Content-Type":file.type||"application/octet-stream","x-upsert":"true"},body:file});
+       "Content-Type":file.type||({pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png"}[(file.name.split(".").pop()||"").toLowerCase()]||"application/octet-stream"),"x-upsert":"true"},body:file});
     if(r.ok)return{ok:true,via:"storage",delivery:packDelivery(file.name,
       cfg.supabaseUrl+"/storage/v1/object/public/deliveries/"+path)};
     console.warn("Storage upload failed",r.status,await r.text().catch(()=>""));
