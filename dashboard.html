@@ -61,16 +61,25 @@ function vServices(){let cats=[...new Set(DB.services().filter(s=>s.active).map(
  <textarea id="d_${s.id}" placeholder="আপনার তথ্য / বিবরণ লিখুন"></textarea>
  <button class="btn" onclick="order('${s.id}')">অর্ডার করুন</button></div>`).join("")+"</div>").join("")}
 async function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
- if(me.balance<s.price){alert("ব্যালেন্স কম — আগে রিচার্জ করুন");tab="recharge";return render()}
- if(!confirm(s.name+" — "+fmt(s.price)+" ব্যালেন্স থেকে কাটা হবে?"))return;
+ if(!s||!me)return alert("আবার লগইন করুন");
+ // Always refresh live balance first: admin recharge approval changes server balance,
+ // localStorage copy can be stale and wrongly block / allow an order.
+ let fresh=await sbRpc("login_user",{p_mobile:me.mobile,p_pass:me.pass});
+ if(!fresh)return alert("সার্ভারে সংযোগ হয়নি — অর্ডার করা হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।");
+ if(!fresh.ok)return alert(fresh.msg||"আবার লগইন করুন");
+ syncAccount(fresh,me.pass);me=DB.me();
+ if(Number(me.balance)<Number(s.price)){
+   alert("ব্যালেন্স কম — অর্ডার হয়নি।\nসার্ভিসের রেট: "+fmt(s.price)+"\nআপনার ব্যালেন্স: "+fmt(me.balance)+"\nআরো লাগবে: "+fmt(s.price-me.balance)+"\nআগে রিচার্জ করে অ্যাডমিনের অনুমোদন নিন।");
+   tab="recharge";return render()}
+ if(!confirm(s.name+" — "+fmt(s.price)+" ব্যালেন্স থেকে কাটা হবে?\nবর্তমান ব্যালেন্স: "+fmt(me.balance)))return;
  let det=document.getElementById("d_"+id).value;
  let res=await sbRpc("create_order",{p_mobile:me.mobile,p_pass:me.pass,p_service_id:id,p_details:det});
- if(res){if(!res.ok)return alert(res.msg);DB.updateMe(u=>u.balance=Number(res.balance));
-  let o=DB.orders();o.unshift({...res.order,time:now()});DB.saveOrders(o);}
- else{DB.updateMe(u=>u.balance-=s.price);
-  let o=DB.orders();o.unshift({id:"ORD"+Date.now().toString().slice(-8),mobile:me.mobile,service:s.name,rate:s.price,
-   details:det,status:"pending",time:now(),delivery:""});DB.saveOrders(o);}
- alert("অর্ডার হয়েছে ✅");tab="orders";render()}
+ if(!res)return alert("সার্ভারে সংযোগ হয়নি — টাকা কাটা হয়নি, অর্ডারও হয়নি। আবার চেষ্টা করুন।");
+ if(!res.ok){alert(res.msg||"অর্ডার হয়নি — টাকা কাটা হয়নি।");tab="recharge";return render()}
+ DB.updateMe(u=>u.balance=Number(res.balance));
+ let o=DB.orders().filter(x=>x.id!==res.order.id);o.unshift({...res.order,time:now()});DB.saveOrders(o);
+ alert("অর্ডার কনফার্ম হয়েছে ✅\nঅর্ডার নম্বর: "+res.order.id+"\nকাটা হয়েছে: "+fmt(res.order.rate)+"\nনতুন ব্যালেন্স: "+fmt(res.balance));
+ tab="orders";render()}
 function orderTable(list){return `<div class="card"><table><tr><th>অর্ডার</th><th>সার্ভিস</th><th>রেট</th><th>সময়</th><th>অবস্থা</th><th>ডেলিভারি</th></tr>`+
  list.map(o=>`<tr><td>${o.id}</td><td>${esc(o.service)}</td><td>${fmt(o.rate)}</td><td>${o.time}</td>
  <td><span class="badge ${o.status==='delivered'?'done':o.status==='rejected'?'rej':''}">${{pending:"অপেক্ষমাণ",processing:"কাজ চলছে",delivered:"ডেলিভারি হয়েছে",rejected:"বাতিল (রিফান্ড)"}[o.status]}</span></td>
@@ -87,7 +96,7 @@ async function recharge(){const amtEl=$("amt"),trxEl=$("trx");if(!amtEl.value||!
  let me=DB.me(),res=await sbRpc("create_recharge",{p_mobile:me.mobile,p_pass:me.pass,p_amount:+amtEl.value,p_trx:trxEl.value});
  let r=DB.recharges();
  if(res){if(!res.ok)return alert(res.msg);r.unshift({...res.recharge,time:now()});}
- else r.unshift({id:"R"+Date.now(),mobile:me.mobile,amount:+amtEl.value,trx:trxEl.value,status:"pending",time:now()});
+ else return alert("সার্ভারে সংযোগ হয়নি — রিচার্জ রিকোয়েস্ট পাঠানো হয়নি। আবার চেষ্টা করুন।");
  DB.saveRecharges(r);alert("রিকোয়েস্ট পাঠানো হয়েছে ✅");tab="history";render()}
 function vProfile(){let me=DB.me();view.innerHTML=`<div class="card"><h3>প্রোফাইল</h3>
 <p>নাম: <b>${esc(me.name)}</b><br>মোবাইল: ${esc(me.mobile)}<br>ব্যালেন্স: ${fmt(me.balance)}<br>অ্যাকাউন্ট খোলা: ${me.created||""}</p>
