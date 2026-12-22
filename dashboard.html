@@ -15,8 +15,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <header><b>IT Sheba BD</b><span id="who"></span></header>
 <div id="auth" class="card" style="max-width:420px;margin:30px auto">
 <h2 id="authTitle">লগইন</h2>
-<input id="name" placeholder="নাম (রেজিস্ট্রেশনে লাগবে)" style="display:none">
-<input id="mobile" placeholder="মোবাইল নম্বর"><input id="pass" type="password" placeholder="পাসওয়ার্ড">
+<input id="authName" placeholder="নাম (রেজিস্ট্রেশনে লাগবে)" style="display:none">
+<input id="authMobile" placeholder="মোবাইল নম্বর"><input id="authPass" type="password" placeholder="পাসওয়ার্ড">
 <button class="btn" onclick="doAuth()">সাবমিট</button>
 <p><a href="#" onclick="toggleAuth();return false" id="toggle">নতুন অ্যাকাউন্ট খুলুন</a></p><p id="msg"></p></div>
 
@@ -24,13 +24,24 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 <nav id="tabs"></nav><main id="view"></main></div>
 <script>
 let reg=false,tab="home";
-function toggleAuth(){reg=!reg;authTitle.textContent=reg?"রেজিস্ট্রেশন":"লগইন";name.style.display=reg?"block":"none";toggle.textContent=reg?"লগইন করুন":"নতুন অ্যাকাউন্ট খুলুন"}
-function doAuth(){let us=DB.users();
- if(reg){if(!name.value||!mobile.value||!pass.value)return msg.textContent="সব ঘর পূরণ করুন";
-  if(us.find(u=>u.mobile===mobile.value))return msg.textContent="এই মোবাইলে অ্যাকাউন্ট আছে";
-  us.push({name:name.value,mobile:mobile.value,pass:pass.value,balance:0,created:now()});DB.saveUsers(us);}
- else{let u=us.find(u=>u.mobile===mobile.value&&u.pass===pass.value);if(!u)return msg.textContent="মোবাইল/পাসওয়ার্ড ভুল";}
- DB.set("session",mobile.value);render();}
+const $=id=>document.getElementById(id);
+function toggleAuth(){reg=!reg;$("authTitle").textContent=reg?"রেজিস্ট্রেশন":"লগইন";$("authName").style.display=reg?"block":"none";$("toggle").textContent=reg?"লগইন করুন":"নতুন অ্যাকাউন্ট খুলুন";$("msg").textContent=""}
+async function doAuth(){
+ const nm=$("authName").value.trim(),mob=$("authMobile").value.trim(),pw=$("authPass").value;
+ if(!mob||!pw||(reg&&!nm))return $("msg").textContent="সব ঘর পূরণ করুন";
+ if(pw.length<4)return $("msg").textContent="পাসওয়ার্ড কমপক্ষে ৪ অক্ষর দিন";
+ $("msg").textContent="অপেক্ষা করুন…";
+ // Live Supabase account first; local fallback only if RPC SQL not installed yet
+ let res=reg?await sbRpc("register_user",{p_name:nm,p_mobile:mob,p_pass:pw})
+            :await sbRpc("login_user",{p_mobile:mob,p_pass:pw});
+ if(res){ if(!res.ok)return $("msg").textContent=res.msg||"হয়নি";
+   if(reg){res=await sbRpc("login_user",{p_mobile:mob,p_pass:pw});if(!res||!res.ok)return $("msg").textContent="রেজিস্ট্রেশন হয়েছে — এখন লগইন করুন";}
+   syncAccount(res,pw);return render(); }
+ let us=DB.users();
+ if(reg){if(us.find(u=>u.mobile===mob))return $("msg").textContent="এই মোবাইলে অ্যাকাউন্ট আছে";
+  us.push({name:nm,mobile:mob,pass:pw,balance:0,created:now()});DB.saveUsers(us);}
+ else{let u=us.find(u=>u.mobile===mob&&u.pass===pw);if(!u)return $("msg").textContent="মোবাইল/পাসওয়ার্ড ভুল";}
+ DB.set("session",mob);render();}
 function logout(){localStorage.removeItem("itsheba_session");location.reload()}
 const TABS=[["home","ড্যাশবোর্ড"],["services","সার্ভিসসমূহ"],["orders","আমার অর্ডার"],["recharge","রিচার্জ"],["history","কাজের ইতিহাস"],["profile","প্রোফাইল"]];
 function render(){let me=DB.me();if(!me)return;auth.style.display="none";app.style.display="block";
@@ -49,12 +60,16 @@ function vServices(){let cats=[...new Set(DB.services().filter(s=>s.active).map(
  `<div class="card"><b>${esc(s.name)}</b><p>${esc(s.desc)}</p><h3>${s.price?fmt(s.price):"ফ্রি"}</h3>
  <textarea id="d_${s.id}" placeholder="আপনার তথ্য / বিবরণ লিখুন"></textarea>
  <button class="btn" onclick="order('${s.id}')">অর্ডার করুন</button></div>`).join("")+"</div>").join("")}
-function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
+async function order(id){let s=DB.services().find(x=>x.id===id),me=DB.me();
  if(me.balance<s.price){alert("ব্যালেন্স কম — আগে রিচার্জ করুন");tab="recharge";return render()}
  if(!confirm(s.name+" — "+fmt(s.price)+" ব্যালেন্স থেকে কাটা হবে?"))return;
- DB.updateMe(u=>u.balance-=s.price);
- let o=DB.orders();o.unshift({id:"ORD"+Date.now().toString().slice(-8),mobile:me.mobile,service:s.name,rate:s.price,
-  details:document.getElementById("d_"+id).value,status:"pending",time:now(),delivery:""});DB.saveOrders(o);
+ let det=document.getElementById("d_"+id).value;
+ let res=await sbRpc("create_order",{p_mobile:me.mobile,p_pass:me.pass,p_service_id:id,p_details:det});
+ if(res){if(!res.ok)return alert(res.msg);DB.updateMe(u=>u.balance=Number(res.balance));
+  let o=DB.orders();o.unshift({...res.order,time:now()});DB.saveOrders(o);}
+ else{DB.updateMe(u=>u.balance-=s.price);
+  let o=DB.orders();o.unshift({id:"ORD"+Date.now().toString().slice(-8),mobile:me.mobile,service:s.name,rate:s.price,
+   details:det,status:"pending",time:now(),delivery:""});DB.saveOrders(o);}
  alert("অর্ডার হয়েছে ✅");tab="orders";render()}
 function orderTable(list){return `<div class="card"><table><tr><th>অর্ডার</th><th>সার্ভিস</th><th>রেট</th><th>সময়</th><th>অবস্থা</th><th>ডেলিভারি</th></tr>`+
  list.map(o=>`<tr><td>${o.id}</td><td>${esc(o.service)}</td><td>${fmt(o.rate)}</td><td>${o.time}</td>
@@ -68,8 +83,11 @@ function vRecharge(){view.innerHTML=`<div class="card"><h3>ব্যালেন
 <p>bKash (Send Money): <b>${esc(window.IT_SHEBA_CONFIG.bkashNumber)}</b><br>টাকা পাঠিয়ে TrxID দিন — অ্যাডমিন যাচাই করে ব্যালেন্স যোগ করবেন।</p>
 <input id="amt" type="number" placeholder="পরিমাণ (টাকা)"><input id="trx" placeholder="bKash TrxID">
 <button class="btn" onclick="recharge()">রিচার্জ রিকোয়েস্ট পাঠান</button></div>`}
-function recharge(){if(!amt.value||!trx.value)return alert("পরিমাণ ও TrxID দিন");
- let r=DB.recharges();r.unshift({id:"R"+Date.now(),mobile:DB.me().mobile,amount:+amt.value,trx:trx.value,status:"pending",time:now()});
+async function recharge(){const amtEl=$("amt"),trxEl=$("trx");if(!amtEl.value||!trxEl.value)return alert("পরিমাণ ও TrxID দিন");
+ let me=DB.me(),res=await sbRpc("create_recharge",{p_mobile:me.mobile,p_pass:me.pass,p_amount:+amtEl.value,p_trx:trxEl.value});
+ let r=DB.recharges();
+ if(res){if(!res.ok)return alert(res.msg);r.unshift({...res.recharge,time:now()});}
+ else r.unshift({id:"R"+Date.now(),mobile:me.mobile,amount:+amtEl.value,trx:trxEl.value,status:"pending",time:now()});
  DB.saveRecharges(r);alert("রিকোয়েস্ট পাঠানো হয়েছে ✅");tab="history";render()}
 function vProfile(){let me=DB.me();view.innerHTML=`<div class="card"><h3>প্রোফাইল</h3>
 <p>নাম: <b>${esc(me.name)}</b><br>মোবাইল: ${esc(me.mobile)}<br>ব্যালেন্স: ${fmt(me.balance)}<br>অ্যাকাউন্ট খোলা: ${me.created||""}</p>

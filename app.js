@@ -59,3 +59,28 @@ async function loadServicesFromSupabase(){
 }
 window.loadServicesFromSupabase=loadServicesFromSupabase;
 if(typeof document!=="undefined")document.addEventListener("DOMContentLoaded",loadServicesFromSupabase);
+
+// Supabase RPC account layer (mobile+password). Returns null when RPC not installed
+// yet (SQL not run) so UI can fall back to local mode instead of dead-ending.
+async function sbRpc(fn,args){
+  const cfg=window.IT_SHEBA_CONFIG||{};
+  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)return null;
+  try{
+    const r=await fetch(cfg.supabaseUrl+"/rest/v1/rpc/"+fn,{method:"POST",
+      headers:{apikey:cfg.supabaseAnonKey,Authorization:"Bearer "+cfg.supabaseAnonKey,"Content-Type":"application/json"},
+      body:JSON.stringify(args)});
+    if(r.status===404||r.status===401||r.status===403)return null; // function/grants not installed yet
+    if(!r.ok)return null;
+    return await r.json();
+  }catch(e){console.warn("RPC failed",fn,e);return null}
+}
+window.sbRpc=sbRpc;
+function syncAccount(res,pass){
+  if(!res||!res.user)return;
+  let us=DB.users().filter(u=>u.mobile!==res.user.mobile);
+  us.push({name:res.user.name,mobile:res.user.mobile,pass:pass,balance:Number(res.user.balance||0),created:res.user.created||now()});
+  DB.saveUsers(us);DB.set("session",res.user.mobile);
+  if(Array.isArray(res.orders))DB.saveOrders(res.orders.map(o=>({...o,mobile:res.user.mobile,time:o.time?new Date(o.time).toLocaleString("bn-BD"):now()})));
+  if(Array.isArray(res.recharges))DB.saveRecharges(res.recharges.map(r=>({...r,mobile:res.user.mobile,time:r.time?new Date(r.time).toLocaleString("bn-BD"):now()})));
+}
+window.syncAccount=syncAccount;
